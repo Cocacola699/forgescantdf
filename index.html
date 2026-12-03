@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ForgeScan</title>
+<style>
+:root{--bg:#121315;--p:#1a1c1f;--p2:#232629;--ln:#34383d;--tx:#e6e4e0;--mu:#9a9da1;--or:#ff7a1a;--ok:#5ec27a;--er:#ff5a4d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:linear-gradient(#202326,#16181a);border-right:1px solid var(--ln);padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:14px}
+.brand b{font:700 22px/1 "Bahnschrift","Arial Narrow",sans-serif;letter-spacing:.12em}.brand i{color:var(--or);font-style:normal}.brand small{display:block;color:var(--mu);margin-top:6px;font-size:11px}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;color:var(--mu);padding:9px 12px;cursor:pointer;font:inherit}
+nav button:hover{color:var(--tx)}nav button.on{color:var(--tx);border-left-color:var(--or);background:var(--p2)}
+.ind{color:var(--er);border:1px solid var(--er);padding:8px;border-radius:4px;font-size:12px}
+main{padding:24px;min-width:0}section{display:none;max-width:1100px}section.on{display:block}
+h2{margin:0 0 4px;font:600 24px "Bahnschrift",sans-serif;letter-spacing:.04em}h3{margin:0 0 8px}h4{margin:10px 0 4px;color:var(--or)}
+.sub{color:var(--mu);margin:0 0 18px}.card{background:var(--p);border:1px solid var(--ln);border-radius:6px;padding:16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input,textarea{font:inherit;color:var(--tx);background:var(--p2);border:1px solid var(--ln);border-radius:4px;padding:7px 11px}
+button{cursor:pointer}button:hover{border-color:var(--or)}button.pri{background:var(--or);color:#161616;border-color:var(--or);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+label{display:block;margin:8px 0;color:var(--mu)}label input,label select{display:block;width:100%;margin-top:3px}
+.stage{position:relative;background:#000;border-radius:6px;overflow:hidden;aspect-ratio:4/3;max-height:60vh}.stage video{width:100%;height:100%;object-fit:contain}
+.stage .scan{position:absolute;left:0;right:0;height:2px;background:var(--or);box-shadow:0 0 14px var(--or);display:none;animation:sw 2.4s ease-in-out infinite alternate}
+.stage.live .scan{display:block}.stage.live{outline:2px solid var(--er)}@keyframes sw{from{top:4%}to{top:96%}}
+@media(prefers-reduced-motion:reduce){.stage .scan{animation:none;top:50%}}
+.drop{border:2px dashed var(--ln);border-radius:8px;padding:34px;text-align:center;color:var(--mu);cursor:pointer}.drop.hot{border-color:var(--or);color:var(--tx)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.thumb{border:2px solid var(--ln);border-radius:4px;padding:2px;position:relative;cursor:pointer}.thumb.on{border-color:var(--or)}.thumb canvas{display:block;width:76px;height:56px}
+.thumb button{position:absolute;top:-8px;right:-8px;padding:0 6px;border-radius:50%;line-height:18px}
+.view{overflow:auto;max-height:70vh;background:#0a0a0b;border-radius:4px}.view canvas{display:block;cursor:crosshair;touch-action:none}
+.sec ul{margin:0;padding-left:18px}.conf{color:var(--or);margin-bottom:6px}.warn{color:var(--er)}.ok{color:var(--ok)}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid var(--ln);vertical-align:top}th{color:var(--mu);font-weight:500}
+#toast{position:fixed;bottom:18px;right:18px;background:var(--p2);border:1px solid var(--or);padding:10px 14px;border-radius:4px;display:none;max-width:80vw}
+@media(max-width:800px){.app{grid-template-columns:1fr}aside{position:static;height:auto}nav{display:flex;overflow-x:auto}nav button{white-space:nowrap;border-left:0;border-bottom:3px solid transparent}nav button.on{border-bottom-color:var(--or)}main{padding:14px}}
+</style></head><body>
+<div class="app"><aside><div class="brand"><b>FORGE<i>SCAN</i></b><small>Intelligent Electronic Component Recognition</small></div><nav id="nav"></nav>
+<div class="ind" id="camInd" hidden>● CAMERA ACTIVE <button id="camStopG">Stop camera</button></div></aside>
+<main>
+<section id="v-dash"><h2>Dashboard</h2><p class="sub">Local-only component identification workbench.</p>
+<div class="grid" id="stats"></div>
+<div class="card"><h3>How identification works here</h3><p>ForgeScan reads what is actually visible and shows where each result comes from. <b>Resistors:</b> draw a line along the body in the Image Scanner; ForgeScan samples the colour bands under that line and decodes them in both directions. <b>Printed markings</b> (capacitors, diodes, transistors, ICs, regulators, inductors): text is read automatically only if your browser offers on-device text detection; otherwise type what you see and ForgeScan decodes it. Nothing is guessed: every field is labelled visually detected, inferred, or unverified.</p></div>
+<div class="card"><h3>Engine capabilities in this browser</h3><ul id="caps"></ul></div></section>
+
+<section id="v-live"><h2>Live Scanner</h2><p class="sub">The camera starts only when you press Start. Frames never leave this device.</p>
+<div class="stage" id="stage"><video id="vid" playsinline muted></video><div class="scan"></div></div>
+<div class="card row" style="margin-top:12px"><select id="camSel" aria-label="Camera"><option value="">Default camera</option></select>
+<select id="facing" aria-label="Facing"><option value="environment">Rear</option><option value="user">Front</option></select>
+<select id="res" aria-label="Resolution"><option value="low">640×480</option><option value="mid" selected>1280×720</option><option value="high">1920×1080</option></select>
+<button class="pri" id="camStart">Start camera</button><button id="camStop">Stop camera</button><button id="camCap">Capture to Image Scanner</button></div>
+<div class="card"><label><input type="checkbox" id="auto" style="display:inline;width:auto"> Auto-scan for printed text</label>
+<label>Scan every <span id="ivl"></span> ms<input type="range" id="ivlR" min="500" max="5000" step="250"></label>
+<p id="camStatus" class="sub">Camera off.</p><ul id="liveTxt"></ul></div></section>
+
+<section id="v-image"><h2>Image Scanner</h2><p class="sub">JPEG, PNG or WebP. Images are decoded locally on a canvas.</p>
+<div class="drop" id="drop" tabindex="0" role="button">Drop images here or click to choose files</div><input type="file" id="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+<div class="thumbs" id="thumbs"></div>
+<div class="card" id="an" hidden><div class="row"><label style="margin:0">Zoom <input type="range" id="zoom" min="50" max="300" value="100" style="width:140px;display:inline"></label>
+<span class="sub" style="margin:0">Drag across the resistor body (along its length) to place the band probe line.</span></div>
+<div class="view" id="vw"><canvas id="cv" tabindex="0" aria-label="Image with probe line"></canvas></div>
+<div class="row" style="margin-top:10px"><button class="pri" id="bBands">Read resistor bands</button><button id="bOcr">Auto-read printed text</button><button id="bClr">Clear probe line</button></div>
+<label>Printed marking (type what you see, e.g. 1N4007, 100uF 25V, 2N3904, 104K)<input id="mk" maxlength="200"></label>
+<label>Component hint<select id="hint"><option value="">Auto</option><option>Resistor</option><option>Capacitor</option></select></label>
+<button class="pri" id="bDec">Decode marking</button></div>
+<div class="card" id="res" hidden></div></section>
+
+<section id="v-inv"><h2>Component Inventory</h2><p class="sub">Stored in this browser only.</p>
+<div class="row card"><input id="q" placeholder="Search" aria-label="Search"><select id="fc" aria-label="Category filter"></select><button id="xj">Export JSON</button><button id="xc">Export CSV</button></div>
+<div class="card"><table><thead><tr><th>Name</th><th>Part</th><th>Category</th><th>Details</th><th></th></tr></thead><tbody id="invB"></tbody></table><p id="invE" class="sub"></p></div></section>
+
+<section id="v-hist"><h2>Scan History</h2><p class="sub">Results only; images are never stored.</p><div class="card"><button id="hClr">Clear history</button><table><tbody id="hB"></tbody></table></div></section>
+
+<section id="v-set"><h2>Settings</h2><div class="card"><label>Max analysis image size (px)<input type="number" id="sDim" min="320" max="4096"></label>
+<label>Max upload file size (MB)<input type="number" id="sMB" min="1" max="50"></label>
+<label><input type="checkbox" id="sHist" style="display:inline;width:auto"> Keep scan history</label><button class="pri" id="sSave">Save settings</button></div></section>
+
+<section id="v-priv"><h2>Privacy Center</h2><div class="card"><ul><li>Camera starts only after you press Start and stops when you leave the Live Scanner, close the tab, or press Stop.</li><li>All processing runs on this device. The page's Content Security Policy blocks all network requests (<code>connect-src 'none'</code>).</li><li>No accounts, analytics, trackers, or third-party scripts.</li><li>Inventory, history and settings live in this browser's localStorage. Images and camera frames are never stored.</li></ul>
+<div class="row"><button id="dInv">Delete inventory</button><button id="dHist">Delete history</button><button id="dAll" class="pri">Delete all ForgeScan data</button></div></div></section>
+</main></div><div id="toast" role="status"></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p)){if(a==='class')e.className=v;else if(a.startsWith('on'))e.addEventListener(a.slice(2),v);else e.setAttribute(a,v)}e.append(...k.filter(x=>x!=null));return e};
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3500)};
+const Store={get(k,d){try{return JSON.parse(localStorage.getItem('fs_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('fs_'+k,JSON.stringify(v));return true}catch{toast('Storage unavailable or full.');return false}},del(k){try{localStorage.removeItem('fs_'+k)}catch{}}};
+const settings={maxDim:1280,maxMB:10,interval:1500,hist:true,...Store.get('settings',{})};
+const CATS=['Resistor','Ceramic capacitor','Electrolytic capacitor','Tantalum capacitor','Capacitor','Diode','Schottky diode','Zener diode','LED','Transistor','MOSFET','Integrated circuit','Inductor','Voltage regulator','Connector','Other / unknown'];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+/* ---------- Colour utilities ---------- */
+const toLab=([r,g,b])=>{const f=v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4;const R=f(r),G=f(g),B=f(b);
+const X=(R*.4124+G*.3576+B*.1805)/.95047,Y=R*.2126+G*.7152+B*.0722,Z=(R*.0193+G*.1192+B*.9505)/1.08883;
+const t=v=>v>.008856?Math.cbrt(v):7.787*v+16/116;return[116*t(Y)-16,500*(t(X)-t(Y)),200*(t(Y)-t(Z))]};
+const dE=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+const med=a=>{const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
+const PAL={black:[25,25,25],brown:[110,60,30],red:[200,40,40],orange:[235,125,30],yellow:[235,210,40],green:[50,150,60],blue:[50,90,190],violet:[130,60,160],grey:[130,130,130],white:[235,235,235],gold:[190,150,60],silver:[175,175,180]};
+const PALL=Object.entries(PAL).map(([n,c])=>[n,toLab(c)]);
+
+/* ---------- ImageProcessor ---------- */
+const ImageProcessor={types:['image/jpeg','image/png','image/webp'],
+async sniff(f){const b=new Uint8Array(await f.slice(0,12).arrayBuffer());const h=String.fromCharCode(...b);
+return(b[0]===0xFF&&b[1]===0xD8)||h.startsWith('\x89PNG')||(h.startsWith('RIFF')&&h.slice(8,12)==='WEBP')},
+async load(f){if(!this.types.includes(f.type))throw Error('Unsupported file type (JPEG, PNG, WebP only).');
+if(f.size>settings.maxMB*1048576)throw Error(`File exceeds ${settings.maxMB} MB.`);
+if(!await this.sniff(f))throw Error('File content is not a valid image.');
+let bmp;try{bmp=await createImageBitmap(f)}catch{throw Error('Image is corrupt or cannot be decoded.')}
+return this.fromSource(bmp,bmp.width,bmp.height)},
+fromSource(s,w,h){const k=Math.min(1,settings.maxDim/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));c.getContext('2d').drawImage(s,0,0,c.width,c.height);s.close?.();return c},
+sampleLine(c,[x0,y0,x1,y1]){const L=Math.hypot(x1-x0,y1-y0),n=Math.floor(L);if(n<12)return null;const ctx=c.getContext('2d',{willReadFrequently:true}),nx=-(y1-y0)/L,ny=(x1-x0)/L,out=[];
+for(let i=0;i<n;i++){const t=i/(n-1);let r=0,g=0,b=0,k=0;for(let o=-2;o<=2;o++){const x=Math.round(x0+(x1-x0)*t+nx*o),y=Math.round(y0+(y1-y0)*t+ny*o);if(x<0||y<0||x>=c.width||y>=c.height)continue;const d=ctx.getImageData(x,y,1,1).data;r+=d[0];g+=d[1];b+=d[2];k++}
+out.push(k?[r/k,g/k,b/k]:[0,0,0])}return out}};
+
+/* ---------- ResistorDecoder ---------- */
+const ResistorDecoder={D:{black:0,brown:1,red:2,orange:3,yellow:4,green:5,blue:6,violet:7,grey:8,white:9},
+T:{brown:1,red:2,green:.5,blue:.25,violet:.1,grey:.05,gold:5,silver:10},P:{black:250,brown:100,red:50,orange:15,yellow:25,blue:10,violet:5},
+fmt(v){const s=(x)=>String(+x.toPrecision(3));return v>=1e6?s(v/1e6)+' MΩ':v>=1e3?s(v/1e3)+' kΩ':s(v)+' Ω'},
+bandsFromSamples(rgb){const lab=rgb.map(toLab),body=[0,1,2].map(i=>med(lab.map(l=>l[i])));
+const isB=lab.map(l=>dE(l,body)>18);let runs=[],s=null;
+for(let i=0;i<=isB.length;i++){if(isB[i]&&s==null)s=i;if(!isB[i]&&s!=null){let j=i;while(j<isB.length&&j-i<=2&&!isB[j])j++;if(isB[j]&&j-i<=2)continue;runs.push([s,i-1]);s=null}}
+const min=Math.max(3,lab.length*.012);runs=runs.filter(r=>r[1]-r[0]+1>=min);
+const frac=runs.reduce((a,r)=>a+r[1]-r[0]+1,0)/lab.length;
+const bands=runs.map(([a,b])=>{const m=Math.floor((b-a)*.2),seg=lab.slice(a+m,b-m+1),c=[0,1,2].map(i=>med(seg.map(l=>l[i])));
+const d=PALL.map(([n,p])=>[n,dE(c,p)]).sort((x,y)=>x[1]-y[1]);const conf=d[0][1]>40?0:Math.max(0,1-d[0][1]/d[1][1]);return{name:d[0][0],alt:d[1][0],conf,pos:(a+b)/2/lab.length}});
+return{bands,body,frac}},
+read(b){const n=b.length;if(n<4||n>6)return null;const nd=n===4?2:3,ds=b.slice(0,nd);if(ds.some(x=>!(x in this.D)))return null;
+const mu=b[nd]in this.D?10**this.D[b[nd]]:b[nd]==='gold'?.1:b[nd]==='silver'?.01:null,tol=this.T[b[nd+1]];if(mu==null||tol==null)return null;
+if(n===6&&!(b[5]in this.P))return null;return{bands:b,ohms:+ds.map(x=>this.D[x]).join('')*mu,tol,ppm:n===6?this.P[b[5]]:null}},
+analyze(samples){const{bands,frac}=this.bandsFromSamples(samples),names=bands.map(b=>b.name);
+const r={visual:[],inferred:[],unverified:[],notes:[],category:'Resistor',markings:[],name:'Resistor (unresolved)',part:'',confidence:null,basis:'colour bands'};
+if(!bands.length){r.unverified.push('No colour bands found under the probe line. Draw the line along the resistor body in good, even light.');return r}
+r.visual.push(`${bands.length} band(s) found along the line: ${names.join(', ')}`);r.markings=names;
+if(frac>.6)r.unverified.push('Most of the line crossed coloured bands; the body colour reference may be wrong. Redraw over more bare body.');
+const f=this.read(names),b=this.read([...names].reverse()),ok=[f,b].filter(Boolean);
+const mc=Math.min(...bands.map(x=>x.conf));r.confidence=Math.round(mc*100);r.basis='how clearly each band matched a reference colour; not proof of correctness';
+bands.filter(x=>x.conf<.35).forEach(x=>r.unverified.push(`A band read as ${x.name} could also be ${x.alt}. Confirm by eye.`));
+if(!ok.length){r.unverified.push(`Band sequence cannot be decoded as a 4, 5 or 6-band resistor (${bands.length} bands detected). The line may include leads or miss a band.`);return r}
+const show=(x,l)=>`${l}: ${this.fmt(x.ohms)} ±${x.tol}%${x.ppm?`, ${x.ppm} ppm/K`:''}`;
+if(ok.length===2&&f.ohms!==b.ohms){r.unverified.push('AMBIGUOUS reading direction: both directions are valid resistors.');r.inferred.push(show(f,'Left→right'),show(b,'Right→left'));r.name='Resistor, ambiguous direction';r.notes.push('The tolerance band (often gold/silver) is usually set apart from the others and is read last.')}
+else{const x=f&&b&&f.ohms===b.ohms?f:ok[0];r.inferred.push(show(x,ok[0]===f?'Left→right':'Right→left'));if(ok.length===1)r.inferred.push('The opposite direction is not a valid resistor code.');r.name=`Resistor ${this.fmt(x.ohms)} ±${x.tol}%`;r.values=x}
+r.unverified.push('Power rating cannot be seen from bands. True resistance is unverified.');r.notes.push('Verify with a multimeter with the resistor out of circuit.');return r}};
+
+/* ---------- CapacitorDecoder ---------- */
+const CapacitorDecoder={TL:{J:'±5%',K:'±10%',M:'±20%',Z:'−20/+80%',F:'±1%',G:'±2%'},
+fmtF(pf){return pf>=1e6?+(pf/1e6).toPrecision(3)+' µF':pf>=1e3?+(pf/1e3).toPrecision(3)+' nF':+pf.toPrecision(3)+' pF'},
+parse(s){const o={};const m=s.match(/(\d+(?:[.,]\d+)?)\s*(UF|NF|PF|MFD)\b/);if(m){const v=parseFloat(m[1].replace(',','.'));o.pf=v*({UF:1e6,MFD:1e6,NF:1e3,PF:1}[m[2]])}
+const v=s.match(/\b(\d+(?:\.\d+)?)\s*V(?:DC|OLT)?\b/);if(v)o.v=+v[1];return o.pf||o.v?o:null},
+code(s){const m=s.match(/^(\d{2})(\d)([JKMZFG])?$/);if(!m)return null;const e=+m[2];if(e>9)return null;return{pf:+m[1]*(e===9?.1:e===8?.01:10**e),tol:this.TL[m[3]]}}};
+
+/* ---------- DiodeIdentifier ---------- */
+const DiodeIdentifier={id(s){const m=s.match(/\b1N\s?(\d{3,4})([A-Z]?)\b/);if(!m)return null;const n=+m[1],part='1N'+m[1]+m[2];
+if(n===4148||n===914)return{part,cat:'Diode',d:'Small-signal switching diode series'};
+if(n>=4001&&n<=4007)return{part,cat:'Diode',d:`General-purpose rectifier series, 1 A; ${[50,100,200,400,600,800,1000][n-4001]} V reverse rating in the standard series`};
+if(n>=5817&&n<=5819)return{part,cat:'Schottky diode',d:`Schottky rectifier series, 1 A; ${{5817:20,5818:30,5819:40}[n]} V reverse rating in the standard series`};
+if(n>=4728&&n<=4764)return{part,cat:'Zener diode',d:'1 W Zener series; Zener voltage depends on the exact part, check the datasheet'};
+if(n>=5221&&n<=5281)return{part,cat:'Zener diode',d:'500 mW Zener series; Zener voltage depends on the exact part, check the datasheet'};
+return{part,cat:'Diode',d:'1N-series diode; exact type not in ForgeScan\'s small reference table'}}};
+
+/* ---------- ComponentDetector ---------- */
+const TR={'2N2222':['NPN bipolar transistor','Transistor'],'2N3904':['NPN bipolar transistor','Transistor'],'2N3906':['PNP bipolar transistor','Transistor'],'BC547':['NPN bipolar transistor','Transistor'],'BC557':['PNP bipolar transistor','Transistor'],'S8050':['NPN bipolar transistor','Transistor'],'S8550':['PNP bipolar transistor','Transistor'],'TIP120':['NPN Darlington power transistor','Transistor'],'2N7000':['N-channel MOSFET','MOSFET'],'IRF540':['N-channel power MOSFET','MOSFET'],'IRFZ44':['N-channel power MOSFET','MOSFET'],'IRF9540':['P-channel power MOSFET','MOSFET'],'IRLZ44':['N-channel logic-level power MOSFET','MOSFET']};
+const ComponentDetector={blank(src){return{id:uid(),time:Date.now(),source:src,name:'Unrecognised marking',part:'',category:'Other / unknown',markings:[],visual:[],inferred:[],unverified:[],notes:[],confidence:null,basis:'text-based result; match is exact but the source text has no accuracy score'}},
+fromMarking(raw,hint){const s=raw.toUpperCase().replace(/[µμΜ]/g,'U').replace(/\s+/g,' ').trim(),r=this.blank(hint?'marking+hint':'marking');
+if(!s){r.unverified.push('No marking entered.');return r}r.markings=[raw.trim()];r.visual.push(`Marking text: ${raw.trim()}`);const first=s.split(' ')[0];
+const dio=DiodeIdentifier.id(s);
+if(dio){Object.assign(r,{name:dio.part+' '+dio.cat.toLowerCase(),part:dio.part,category:dio.cat});r.inferred.push(dio.d);r.unverified.push('Cathode is normally the banded end, but confirm; electrical ratings come from the series, not from the image.');r.notes.push('Check the datasheet for the manufacturer of this part, and test polarity with a diode meter.');return r}
+const tk=Object.keys(TR).find(k=>s.includes(k));
+if(tk){const[d,c]=TR[tk];Object.assign(r,{name:`${tk} ${d}`,part:tk,category:c});r.inferred.push(d+' (from the part number)');r.unverified.push('Package and pin order vary by manufacturer, so no pinout is shown. Pinouts are only shown for exactly verified parts.');r.notes.push('Look up the manufacturer datasheet for your exact package.');return r}
+const rg=s.match(/\b(78|79)(05|06|08|09|12|15|18|24)\b|\bLM317\b|\bAMS1117(?:-[\d.]+)?\b|\bLM1117\b/);
+if(rg){Object.assign(r,{name:rg[0]+' voltage regulator',part:rg[0],category:'Voltage regulator'});r.inferred.push('Voltage regulator family (from the part number)');if(rg[1])r.inferred.push(`Nominal output ${rg[1]==='79'?'−':''}${rg[2]} V for 78xx/79xx-family parts`);r.unverified.push('Pinout differs by package and manufacturer.');return r}
+const ic=s.match(/\b(NE555|LM358|LM324|LM741|LM393|ATMEGA\d+\w*|ATTINY\d+\w*|STM32\w+|ESP(?:8266|32)\w*|74(?:HC|LS|HCT|AC)\d+\w*|CD40\d+\w*|MAX232|L293D|ULN2003\w*)\b/);
+if(ic){Object.assign(r,{name:ic[0]+' integrated circuit',part:ic[0],category:'Integrated circuit'});r.inferred.push('Integrated circuit (from the part number)');r.unverified.push('Package, manufacturer and function variant are not confirmed.');r.notes.push('Pin 1 is marked by a dot or notch; verify against the datasheet.');return r}
+const ind=s.match(/(\d+(?:\.\d+)?)\s*(U|N|M)H\b/);
+if(ind){Object.assign(r,{name:`Inductor ${ind[1]} ${ind[2]==='U'?'µ':ind[2].toLowerCase()}H`,category:'Inductor'});r.visual.push('Inductance value printed');r.unverified.push('Current rating and saturation are not visible.');return r}
+const cap=CapacitorDecoder.parse(s);
+if(cap&&cap.pf){const val=CapacitorDecoder.fmtF(cap.pf);Object.assign(r,{name:`Capacitor ${val}`,category:'Capacitor'});r.visual.push(`Capacitance printed: ${val}`);if(cap.v){r.visual.push(`Voltage printed: ${cap.v} V`)}
+r.unverified.push('Polarity is not determined from text. Electrolytic and tantalum parts are polarized; look for a stripe or "−" / "+" marking on the body.');r.notes.push('Never exceed the printed voltage; confirm with a capacitance meter.');return r}
+if(hint==='Capacitor'||(!hint&&/^\d{3}[JKMZFG]?$/.test(first))){const c=CapacitorDecoder.code(first);
+if(c){Object.assign(r,{name:`Capacitor ${CapacitorDecoder.fmtF(c.pf)}`,category:'Capacitor'});r.inferred.push(`EIA 3-digit code ${first}: ${CapacitorDecoder.fmtF(c.pf)}${c.tol?', '+c.tol:''}`);if(!hint)r.unverified.push('A bare 3-digit code is ambiguous (capacitor vs SMD resistor). Set the hint to confirm.');r.unverified.push('Voltage and polarity are not shown by this code.');return r}}
+if(hint==='Resistor'){const a=first.match(/^(\d)R(\d)$/),b=first.match(/^(\d{2,3})(\d)$/);let v=a?+(a[1]+'.'+a[2]):b?+b[1]*10**+b[2]:null;
+if(v!=null){Object.assign(r,{name:`Resistor ${ResistorDecoder.fmt(v)}`,category:'Resistor'});r.inferred.push(`SMD resistor code ${first}: ${ResistorDecoder.fmt(v)}`);r.unverified.push('Tolerance and power rating are not shown by the code.');r.notes.push('Verify with a multimeter.');return r}}
+r.unverified.push('Marking not recognised. Check for a typo, or set the hint and try again.');return r}};
+
+/* ---------- OCRProcessor ---------- */
+const OCRProcessor={available:'TextDetector' in window,det:null,
+async read(src){if(!this.available)throw Error('Automatic text detection is not available in this browser. Type the marking instead.');this.det??=new TextDetector();return(await this.det.detect(src)).map(x=>x.rawValue).filter(Boolean)}};
+
+/* ---------- InventoryManager / History ---------- */
+const InventoryManager={items:Store.get('inv',[]),
+add(r){this.items.unshift({id:uid(),time:Date.now(),name:r.name,part:r.part,category:r.category,markings:r.markings.join(' '),details:[...r.visual,...r.inferred].join('; '),notes:r.notes.join(' ')});if(Store.set('inv',this.items))toast('Saved to inventory.');this.render()},
+del(id){this.items=this.items.filter(i=>i.id!==id);Store.set('inv',this.items);this.render()},
+render(){const q=$('#q').value.toLowerCase(),fc=$('#fc').value,b=$('#invB');b.replaceChildren();
+const l=this.items.filter(i=>(!fc||i.category===fc)&&(!q||[i.name,i.part,i.markings,i.details].join(' ').toLowerCase().includes(q)));
+l.forEach(i=>b.append(el('tr',{},el('td',{},i.name),el('td',{},i.part),el('td',{},i.category),el('td',{},i.details),el('td',{},el('button',{onclick:()=>this.del(i.id),'aria-label':'Delete '+i.name},'Delete')))));
+$('#invE').textContent=l.length?'':'No components. Scan something and choose Save to inventory.';Dash.render()},
+dl(name,type,txt){const a=el('a',{href:URL.createObjectURL(new Blob([txt],{type})),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)},
+json(){this.dl('forgescan-inventory.json','application/json',JSON.stringify(this.items,null,2))},
+csv(){const f=['name','part','category','markings','details','notes','time'],q=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+this.dl('forgescan-inventory.csv','text/csv',[f.join(','),...this.items.map(i=>f.map(k=>q(k==='time'?new Date(i.time).toISOString():i[k])).join(','))].join('\n'))}};
+const History={items:Store.get('hist',[]),
+add(r){if(!settings.hist||r.logged)return;r.logged=1;this.items.unshift(JSON.parse(JSON.stringify(r)));this.items=this.items.slice(0,100);Store.set('hist',this.items);this.render()},
+render(){const b=$('#hB');b.replaceChildren();this.items.forEach(r=>b.append(el('tr',{},el('td',{},new Date(r.time).toLocaleString()),el('td',{},r.name),el('td',{},r.category),el('td',{},el('button',{onclick:()=>{show('image');ResultsManager.show(r,true)}},'Open')))));if(!this.items.length)b.append(el('tr',{},el('td',{},'No scans yet.')));Dash.render()}};
+
+/* ---------- ResultsManager ---------- */
+const ResultsManager={show(r,noLog){const box=$('#res');box.hidden=false;box.replaceChildren();
+const inp=(l,k)=>el('label',{},l,el('input',{value:r[k]||'',maxlength:'120',onchange:e=>r[k]=e.target.value}));
+const cs=el('select',{onchange:e=>r.category=e.target.value},...CATS.map(c=>{const o=el('option',{value:c},c);o.selected=c===r.category;return o}));
+const ls=(t,a)=>a?.length?el('div',{class:'sec'},el('h4',{},t),el('ul',{},...a.map(x=>el('li',{},x)))):null;
+box.append(el('h3',{},'Result'),el('div',{class:'conf'},r.confidence==null?'Confidence: not scored. '+r.basis:`Colour-match score: ${r.confidence}% (${r.basis})`),
+inp('Component name (editable)','name'),inp('Part number (editable)','part'),el('label',{},'Category (editable)',cs),
+ls('Visually detected',r.visual),ls('Inferred',r.inferred),ls('Unverified / uncertain',r.unverified),ls('Verification recommendations',r.notes),
+el('button',{class:'pri',onclick:()=>InventoryManager.add(r)},'Save to inventory'));if(!noLog)History.add(r);box.scrollIntoView({behavior:'smooth',block:'nearest'})}};
+
+/* ---------- Image scanner UI ---------- */
+const Img={list:[],cur:null,
+async addFiles(files){for(const f of files){try{const c=await ImageProcessor.load(f);this.add(f.name.slice(0,40),c)}catch(e){toast(`${f.name.slice(0,30)}: ${e.message}`)}}},
+add(name,canvas){const it={id:uid(),name,canvas,line:null,pos:[]};this.list.push(it);this.select(it);this.thumbs()},
+thumbs(){const t=$('#thumbs');t.replaceChildren();this.list.forEach(it=>{const c=document.createElement('canvas');c.width=76;c.height=56;c.getContext('2d').drawImage(it.canvas,0,0,76,56);
+t.append(el('div',{class:'thumb'+(it===this.cur?' on':''),title:it.name,onclick:()=>this.select(it)},c,el('button',{'aria-label':'Remove '+it.name,onclick:e=>{e.stopPropagation();this.remove(it)}},'×')))});$('#an').hidden=!this.cur},
+select(it){this.cur=it;const c=$('#cv');c.width=it.canvas.width;c.height=it.canvas.height;this.draw();this.zoom();this.thumbs();$('#res').hidden=true},
+remove(it){this.list=this.list.filter(x=>x!==it);if(this.cur===it){this.cur=this.list[0]||null;if(this.cur)this.select(this.cur)}this.thumbs()},
+zoom(){$('#cv').style.width=$('#zoom').value+'%'},
+draw(){const it=this.cur;if(!it)return;const c=$('#cv'),x=c.getContext('2d');x.drawImage(it.canvas,0,0);if(it.line){const[a,b,d,e]=it.line;x.lineWidth=Math.max(2,c.width/400);x.strokeStyle='#ff7a1a';x.beginPath();x.moveTo(a,b);x.lineTo(d,e);x.stroke();
+const L=Math.hypot(d-a,e-b)||1,nx=-(e-b)/L*10,ny=(d-a)/L*10;x.fillStyle='#fff';x.font=`${Math.max(12,c.width/60)}px sans-serif`;it.pos.forEach((p,i)=>{const px=a+(d-a)*p,py=b+(e-b)*p;x.beginPath();x.moveTo(px-nx,py-ny);x.lineTo(px+nx,py+ny);x.strokeStyle='#5ec27a';x.stroke();x.fillText(i+1,px+nx,py+ny)})}},
+pt(e){const c=$('#cv'),r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]},
+bands(){const it=this.cur;if(!it?.line)return toast('Draw a probe line along the resistor body first.');
+const s=ImageProcessor.sampleLine(it.canvas,it.line);if(!s)return toast('Probe line is too short.');const r=Object.assign(ComponentDetector.blank('bands'),ResistorDecoder.analyze(s));r.id=uid();
+const bs=ResistorDecoder.bandsFromSamples(s).bands;it.pos=bs.map(b=>b.pos);this.draw();ResultsManager.show(r)},
+async ocr(){if(!this.cur)return;try{const t=await OCRProcessor.read(this.cur.canvas);if(!t.length)return toast('No text detected in this image.');$('#mk').value=t.join(' ').slice(0,200);toast('Text detected. Check it, then press Decode marking.')}catch(e){toast(e.message)}},
+decode(){ResultsManager.show(ComponentDetector.fromMarking($('#mk').value,$('#hint').value))}};
+
+/* ---------- CameraManager ---------- */
+const CameraManager={stream:null,timer:null,busy:false,
+status(m){$('#camStatus').textContent=m},
+async start(){if(!navigator.mediaDevices?.getUserMedia)return this.status('Camera API unavailable. Use HTTPS or localhost in a modern browser.');
+const[w,h]={low:[640,480],mid:[1280,720],high:[1920,1080]}[$('#res').value],dev=$('#camSel').value,v={width:{ideal:w},height:{ideal:h}};dev?v.deviceId={exact:dev}:v.facingMode=$('#facing').value;
+try{this.stop();this.stream=await navigator.mediaDevices.getUserMedia({video:v,audio:false});const vd=$('#vid');vd.srcObject=this.stream;await vd.play();
+const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'),cs=$('#camSel'),cur=this.stream.getVideoTracks()[0].getSettings().deviceId;cs.replaceChildren(el('option',{value:''},'Default camera'));ds.forEach((d,i)=>{const o=el('option',{value:d.deviceId},d.label||'Camera '+(i+1));o.selected=d.deviceId===cur&&!!dev;cs.append(o)});
+$('#stage').classList.add('live');$('#camInd').hidden=false;this.status(`Camera active (${vd.videoWidth}×${vd.videoHeight}). Frames stay on this device.`);this.schedule()}
+catch(e){this.stop();this.status({NotAllowedError:'Camera permission was denied.',NotFoundError:'No camera found.',NotReadableError:'Camera is in use by another app.'}[e.name]||'Could not start camera: '+e.name)}},
+stop(){this.stream?.getTracks().forEach(t=>t.stop());this.stream=null;$('#vid').srcObject=null;clearInterval(this.timer);$('#stage').classList.remove('live');$('#camInd').hidden=true;if($('#camStatus').textContent.startsWith('Camera active'))this.status('Camera off.')},
+frame(){const v=$('#vid');if(!this.stream||!v.videoWidth)return null;return ImageProcessor.fromSource(v,v.videoWidth,v.videoHeight)},
+capture(){const c=this.frame();if(!c)return toast('Start the camera first.');Img.add('Capture '+new Date().toLocaleTimeString(),c);show('image')},
+schedule(){clearInterval(this.timer);this.timer=setInterval(()=>this.tick(),settings.interval)},
+async tick(){if(this.busy||!this.stream||!$('#auto').checked)return;if(!OCRProcessor.available){this.status('Auto text detection is unavailable in this browser. Capture a frame and use the Image Scanner.');return}
+this.busy=true;try{const c=this.frame();if(!c)return;const t=await OCRProcessor.read(c),u=$('#liveTxt');u.replaceChildren(...t.slice(0,8).map(x=>el('li',{},x)));if(t.length)u.append(el('li',{},el('button',{onclick:()=>{this.capture();$('#mk').value=t.join(' ').slice(0,200)}},'Capture and use this text')))}catch(e){this.status(e.message)}finally{this.busy=false}}};
+
+/* ---------- PrivacyManager / Dashboard ---------- */
+const PrivacyManager={wipe(keys){keys.forEach(k=>Store.del(k))},
+all(){CameraManager.stop();this.wipe(['inv','hist','settings']);InventoryManager.items=[];History.items=[];InventoryManager.render();History.render();toast('All ForgeScan data deleted.')}};
+const Dash={render(){const s=$('#stats');s.replaceChildren(...[['Inventory items',InventoryManager.items.length],['Scans logged',History.items.length]].map(([l,v])=>el('div',{class:'card'},el('div',{style:'font-size:30px;color:var(--or)'},String(v)),l)));
+const c=[['Camera (getUserMedia)',!!navigator.mediaDevices?.getUserMedia],['Image decoding (createImageBitmap)','createImageBitmap' in window],['On-device text detection (TextDetector)',OCRProcessor.available],['Local storage',(()=>{try{localStorage.setItem('fs_t',1);localStorage.removeItem('fs_t');return true}catch{return false}})()]];
+$('#caps').replaceChildren(...c.map(([n,ok])=>el('li',{class:ok?'ok':'warn'},`${n}: ${ok?'available':'unavailable'}`)));if(!OCRProcessor.available)$('#caps').append(el('li',{},'Without text detection, printed markings must be typed in. ForgeScan does not fake OCR.'))}};
+
+/* ---------- Navigation & wiring ---------- */
+const VIEWS=[['dash','Dashboard'],['live','Live Scanner'],['image','Image Scanner'],['inv','Component Inventory'],['hist','Scan History'],['set','Settings'],['priv','Privacy Center']];
+function show(v){if(v!=='live')CameraManager.stop();$$('main section').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
+$('#nav').append(...VIEWS.map(([k,l])=>{const b=el('button',{onclick:()=>show(k)},l);b.dataset.v=k;return b}));
+$('#fc').append(el('option',{value:''},'All categories'),...CATS.map(c=>el('option',{value:c},c)));
+const drop=$('#drop');drop.onclick=()=>$('#file').click();drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')$('#file').click()};
+['dragenter','dragover'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add('hot')}));
+['dragleave','drop'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove('hot')}));
+drop.addEventListener('drop',e=>Img.addFiles(e.dataTransfer.files));$('#file').onchange=e=>{Img.addFiles(e.target.files);e.target.value=''};
+$('#zoom').oninput=()=>Img.zoom();$('#bBands').onclick=()=>Img.bands();$('#bOcr').onclick=()=>Img.ocr();$('#bDec').onclick=()=>Img.decode();
+$('#bClr').onclick=()=>{if(Img.cur){Img.cur.line=null;Img.cur.pos=[];Img.draw()}};
+let dragging=false;const cv=$('#cv');
+cv.onpointerdown=e=>{if(!Img.cur)return;dragging=true;cv.setPointerCapture(e.pointerId);const p=Img.pt(e);Img.cur.line=[...p,...p];Img.cur.pos=[]};
+cv.onpointermove=e=>{if(!dragging)return;const p=Img.pt(e),l=Img.cur.line;l[2]=p[0];l[3]=p[1];Img.draw()};
+cv.onpointerup=()=>{dragging=false};
+$('#camStart').onclick=()=>CameraManager.start();$('#camStop').onclick=$('#camStopG').onclick=()=>CameraManager.stop();$('#camCap').onclick=()=>CameraManager.capture();
+$('#ivlR').value=settings.interval;$('#ivl').textContent=settings.interval;$('#ivlR').oninput=e=>{settings.interval=+e.target.value;$('#ivl').textContent=e.target.value;if(CameraManager.stream)CameraManager.schedule()};
+$('#q').oninput=$('#fc').onchange=()=>InventoryManager.render();$('#xj').onclick=()=>InventoryManager.json();$('#xc').onclick=()=>InventoryManager.csv();
+$('#hClr').onclick=$('#dHist').onclick=()=>{PrivacyManager.wipe(['hist']);History.items=[];History.render();toast('History deleted.')};
+$('#dInv').onclick=()=>{PrivacyManager.wipe(['inv']);InventoryManager.items=[];InventoryManager.render();toast('Inventory deleted.')};
+$('#dAll').onclick=()=>{if(confirm('Delete all ForgeScan data stored in this browser?'))PrivacyManager.all()};
+$('#sDim').value=settings.maxDim;$('#sMB').value=settings.maxMB;$('#sHist').checked=settings.hist;
+$('#sSave').onclick=()=>{settings.maxDim=Math.min(4096,Math.max(320,+$('#sDim').value||1280));settings.maxMB=Math.min(50,Math.max(1,+$('#sMB').value||10));settings.hist=$('#sHist').checked;Store.set('settings',settings);toast('Settings saved.')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)CameraManager.stop()});addEventListener('pagehide',()=>CameraManager.stop());
+InventoryManager.render();History.render();show('dash');
+</script></body></html>
