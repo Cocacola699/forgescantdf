@@ -46,6 +46,7 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;bord
 <select id="facing" aria-label="Facing"><option value="environment">Rear</option><option value="user">Front</option></select>
 <select id="res" aria-label="Resolution"><option value="low">640×480</option><option value="mid" selected>1280×720</option><option value="high">1920×1080</option></select>
 <button class="pri" id="camStart">Start camera</button><button id="camStop">Stop camera</button><button id="camCap">Capture to Image Scanner</button></div>
+<div class="card row" id="camTune" hidden><button id="refocus">Refocus</button><label style="margin:0">Zoom <input type="range" id="zm" style="display:inline;width:130px" hidden></label><label style="margin:0">Focus distance <input type="range" id="fd" style="display:inline;width:130px" hidden></label><span class="sub" id="tuneNote" style="margin:0;flex-basis:100%"></span></div>
 <div class="card"><label><input type="checkbox" id="auto" style="display:inline;width:auto"> Auto-scan for printed text</label>
 <label>Scan every <span id="ivl"></span> ms<input type="range" id="ivlR" min="500" max="5000" step="250"></label>
 <p id="camStatus" class="sub">Camera off.</p><ul id="liveTxt"></ul></div></section>
@@ -232,9 +233,20 @@ async start(){if(!navigator.mediaDevices?.getUserMedia)return this.status('Camer
 const[w,h]={low:[640,480],mid:[1280,720],high:[1920,1080]}[$('#res').value],dev=$('#camSel').value,v={width:{ideal:w},height:{ideal:h}};dev?v.deviceId={exact:dev}:v.facingMode=$('#facing').value;
 try{this.stop();this.stream=await navigator.mediaDevices.getUserMedia({video:v,audio:false});const vd=$('#vid');vd.srcObject=this.stream;await vd.play();
 const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'),cs=$('#camSel'),cur=this.stream.getVideoTracks()[0].getSettings().deviceId;cs.replaceChildren(el('option',{value:''},'Default camera'));ds.forEach((d,i)=>{const o=el('option',{value:d.deviceId},d.label||'Camera '+(i+1));o.selected=d.deviceId===cur&&!!dev;cs.append(o)});
-$('#stage').classList.add('live');$('#camInd').hidden=false;this.status(`Camera active (${vd.videoWidth}×${vd.videoHeight}). Frames stay on this device.`);this.schedule()}
+$('#stage').classList.add('live');$('#camInd').hidden=false;await this.tune();this.status(`Camera active (${vd.videoWidth}×${vd.videoHeight}). Frames stay on this device.`);this.schedule()}
 catch(e){this.stop();this.status({NotAllowedError:'Camera permission was denied.',NotFoundError:'No camera found.',NotReadableError:'Camera is in use by another app.'}[e.name]||'Could not start camera: '+e.name)}},
-stop(){this.stream?.getTracks().forEach(t=>t.stop());this.stream=null;$('#vid').srcObject=null;clearInterval(this.timer);$('#stage').classList.remove('live');$('#camInd').hidden=true;if($('#camStatus').textContent.startsWith('Camera active'))this.status('Camera off.')},
+stop(){$('#camTune').hidden=true;this.stream?.getTracks().forEach(t=>t.stop());this.stream=null;$('#vid').srcObject=null;clearInterval(this.timer);$('#stage').classList.remove('live');$('#camInd').hidden=true;if($('#camStatus').textContent.startsWith('Camera active'))this.status('Camera off.')},
+async tune(){const t=this.stream.getVideoTracks()[0],cap=t.getCapabilities?.()||{},adv=c=>t.applyConstraints({advanced:[c]}).catch(()=>{}),box=$('#camTune'),fm=cap.focusMode||[];
+$('#tuneNote').textContent='Phone cameras usually cannot focus closer than about 10 cm. Hold the resistor 10–20 cm away and use Zoom, or capture and zoom in the Image Scanner.';
+if(fm.includes('continuous'))await adv({focusMode:'continuous'});
+const rf=$('#refocus');rf.hidden=!fm.includes('single-shot')&&!fm.includes('continuous');
+const refocus=async(pt)=>{if(fm.includes('single-shot'))await adv(pt?{focusMode:'single-shot',pointsOfInterest:[pt]}:{focusMode:'single-shot'});setTimeout(()=>fm.includes('continuous')&&adv({focusMode:'continuous'}),1200)};
+rf.onclick=()=>refocus();$('#vid').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();refocus({x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height})};
+const zm=$('#zm'),fd=$('#fd');zm.hidden=!cap.zoom;fd.hidden=!cap.focusDistance;
+if(cap.zoom){zm.min=cap.zoom.min;zm.max=cap.zoom.max;zm.step=cap.zoom.step||.1;zm.value=t.getSettings().zoom||cap.zoom.min;zm.oninput=()=>adv({zoom:+zm.value})}
+if(cap.focusDistance){fd.min=cap.focusDistance.min;fd.max=cap.focusDistance.max;fd.step=cap.focusDistance.step||.01;fd.value=t.getSettings().focusDistance||cap.focusDistance.min;fd.oninput=()=>adv({focusMode:'manual',focusDistance:+fd.value})}
+if(!Object.keys(cap).length)$('#tuneNote').textContent='This browser does not expose focus controls. Move the resistor back until it is sharp, then capture and zoom in the Image Scanner.';
+box.hidden=false},
 frame(){const v=$('#vid');if(!this.stream||!v.videoWidth)return null;return ImageProcessor.fromSource(v,v.videoWidth,v.videoHeight)},
 capture(){const c=this.frame();if(!c)return toast('Start the camera first.');Img.add('Capture '+new Date().toLocaleTimeString(),c);show('image')},
 schedule(){clearInterval(this.timer);this.timer=setInterval(()=>this.tick(),settings.interval)},
